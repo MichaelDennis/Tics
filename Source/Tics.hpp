@@ -53,7 +53,7 @@ typedef unsigned int StackType;
 // The timer counter element type.
 typedef unsigned int TimerTickType;
 
-// A pointer to a user startup function.
+// A pointer to a function type.
 typedef void (*UserResetType)();
 
 //-----------------------------------------------------------------------------
@@ -67,11 +67,6 @@ extern "C" void TaskSwitch(void **currentTaskSavedSp, void *newTaskSavedSp);
 extern "C" TimerTickType GetSystemTickCount();
 
 //-----------------------------------------------------------------------------
-// Function prototypes
-//-----------------------------------------------------------------------------
-bool SafeModeIsOff();
-
-//-----------------------------------------------------------------------------
 // Forward class declarations
 //-----------------------------------------------------------------------------
 class TaskClass;
@@ -82,6 +77,12 @@ class ContextSwitchX86GppClass;
 class TicsSystemTaskClass;
 class DummyTaskClass;
 class StartupTaskClass;
+
+//-----------------------------------------------------------------------------
+// Function prototypes
+//-----------------------------------------------------------------------------
+bool SafeModeIsOff();
+void UpdateCurrentTask(TaskClass *nextTask);
 
 //-----------------------------------------------------------------------------
 /// C++ Externals
@@ -124,10 +125,10 @@ enum TicsNamespaceEnum
     // The number of bytes in the Tics dynamic memory space.
     SizeMemMgr = (0x8000 * 2),
 
-    // The default number of interrupt fifo slots.
+    // The default number of interface fifo slots.
     NumInterfaceFifoSlots = 16,
 
-    // The default size for an interrupt fifo slot.
+    // The default size for an interface fifo slot.
     InterfaceFifoSlotSize = 8,
 
     // The maximum number of msgs allowed in the array
@@ -151,7 +152,7 @@ enum TicsNamespaceEnum
     // When set, the WatchDogTimer flag is checked at each context switch. Unused.
     WatchDogFlag = 2,
 
-    // If set, this flag blocks memory allocation.
+    // If set, this flag blocks dynamic memory allocation.
     DynamicMemoryAllocationNotAllowedFlag = 4,
 };
 
@@ -272,14 +273,14 @@ enum
 
 //-----------------------------------------------------------------------------
 // Error numbers
-//-----------------------------------------------------------------------------
+//------------------- ----------------------------------------------------------
 // The explanation should be clear from the error name.
 // Don't confuse these with the inter-task communication msgs defined
 // above. These are just numbers that are passed to
 // ErrorHandlerClass::Report(int errorNum).
 enum ErrorMsgEnum
 {
-    ErrorMsgArgNotDefined = 1001,
+    ErrorArgNotDefined = 1001,
     ErrorSenderOrReceiverNotDefined = 1002,
     ErrorMsgIsAlreadyInAList = 1003,
     ErrorDestinationMsgIsNotInAList = 1004,
@@ -295,7 +296,7 @@ enum ErrorMsgEnum
     ErrorMsgToUnlinkIsInTheWrongList = 1014,
     ErrorUnlinkListIdFailure = 1015,
     ErrorAttemptToUnlinkHeadOrTail = 1016,
-    ErrorMsgChecksumFailure = 1017,
+    ErrorChecksumFailure = 1017,
     ErrorCannotAddAMsgToAFullList = 1018,
     ErrorCannotAddANullMsg = 1019,
     ErrorCannotAddAMsgThatIsAlreadyInAnotherList = 1020,
@@ -315,11 +316,11 @@ enum ErrorMsgEnum
     ErrorTheNextTaskToRunPtrIsNull = 1034,
     ErrorTheNextTaskToRunDoesNotExist = 1035,
     ErrorMsgDroppingIsNotAllowedHere1 = 1036,
-    ErrorMsgListIsFullCannotInsert = 1037,
-    ErrorMsgListHeadOrTailCorruption = 1038,
-    ErrorMsgListHeadOrTailLinkageIssue = 1039,
-    ErrorMsgListHeadOrTailPriorityIssue = 1040,
-    ErrorMsgListIntegrityCheckMsgCorruption = 1041,
+    ErrorListIsFullCannotInsert = 1037,
+    ErrorListHeadOrTailCorruption = 1038,
+    ErrorListHeadOrTailLinkageIssue = 1039,
+    ErrorListHeadOrTailPriorityIssue = 1040,
+    ErrorListIntegrityCheckMsgCorruption = 1041,
     ErrorAttemptToRemoveAMsgFromAnEmptyList = 1042,
     ErrorNullTaskPointerInTaskExists = 1043,
     ErrorNullTaskPointerInSchedule = 1044,
@@ -331,8 +332,8 @@ enum ErrorMsgEnum
     ErrorAttemptToDeleteACorruptedMsg = 1050,
     ErrorMsgPriorityIsOutOfRange = 1051,
     ErrorInvalidMsgDelay = 1052,
-    ErrorMsgReceiverTaskPtrIsNull = 1053,
-    ErrorMsgSenderTaskPtrIsNull = 1054,
+    ErrorReceiverTaskPtrIsNull = 1053,
+    ErrorSenderTaskPtrIsNull = 1054,
     ErrorReceiverTaskPtrIsNullInSend = 1055,
     ErrorReceiverTaskDoesNotExistInSendSafetyChecks = 1056,
     ErrorTaskDoesNotExist = 1057,
@@ -348,30 +349,30 @@ enum ErrorMsgEnum
     ErrorNullMsgPtrInCancel = 1067,
     ErrorBadTimerTickCount = 1068,
     ErrorAttemptToDestroyAnUnlinkedNode = 1069,
-    ErrorMsgMaxNumberOfListNodesExceeded = 1070,
+    ErrorMaxNumberOfListNodesExceeded = 1070,
     ErrorAttemptToScheduleANonexistentTask = 1071,
-    ErrorMsgIsrDidNotAddDataToFifo = 1072,
-    ErrorMsgNullPointerInMemCopy = 1073,
-    ErrorMsgInvalidNumCharsInMemCopy = 1074,
-    ErrorMsgOverlapInMemCopy = 1075,
-    ErrorMsgNullPointerInMemSet = 1076,
-    ErrorMsgAttemptToRemoveFromAnEmptyFifo = 1077,
-    ErrorMsgInvalidStackSize = 1078,
-    ErrorMsgInvalidPriority = 1079,
-    ErrorMsgUnsupportedCpuType = 1080,
+    ErrorIsrDidNotAddDataToFifo = 1072,
+    ErrorNullPointerInMemCopy = 1073,
+    ErrorInvalidNumCharsInMemCopy = 1074,
+    ErrorOverlapInMemCopy = 1075,
+    ErrorNullPointerInMemSet = 1076,
+    ErrorAttemptToRemoveFromAnEmptyFifo = 1077,
+    ErrorInvalidStackSize = 1078,
+    ErrorInvalidPriority = 1079,
+    ErrorUnsupportedCpuType = 1080,
     ErrorMsgDroppingIsNotAllowedHere2 = 1081,
-    ErrorMsgReceiverTaskDoesNotExist = 1082,
-    ErrorMsgCouldNotCancelMsg = 1083,
-    ErrorMsgNullPointerInMemCompare = 1084,
-    ErrorMsgMaxNumCharsIsZeroInMemCompare = 1085,
-    ErrorMsgNoMatchForTaskName = 1086,
-    ErrorMsgAttemptToReturnFromATask = 1087,
-    ErrorMsgAttemptToReturnFromMain = 1088,
+    ErrorReceiverTaskDoesNotExist = 1082,
+    ErrorCouldNotCancelMsg = 1083,
+    ErrorNullPointerInMemCompare = 1084,
+    ErrorMaxNumCharsIsZeroInMemCompare = 1085,
+    ErrorNoMatchForTaskName = 1086,
+    ErrorAttemptToReturnFromATask = 1087,
+    ErrorAttemptToReturnFromMain = 1088,
     ErrorDynamicMemoryAllocationIsBlocked = 1089,
     ErrorNumNodesInListIsInvalid = 1090,
-    ErrorMsgInvalidNumCharsInMemSet = 1091,
-    ErrorMsgOverlapErrorInMemCopy = 1092,
-    ErrorMsgUserCannotProvideFifoSpace = 1093,
+    ErrorInvalidNumCharsInMemSet = 1091,
+    ErrorOverlapErrorInMemCopy = 1092,
+    ErrorUserCannotProvideFifoSpace = 1093,
     ErrorNullPointerInTaskClassReply = 1094,
     ErrorReceiverIsNullInMsgClassInit = 1095,
     ErrorNullReceiverPointer = 1096,
@@ -380,6 +381,8 @@ enum ErrorMsgEnum
     ErrorMsgNumIsOutOfRange = 1099,
     ErrorInvalidFifoSlotSize = 1100,
     ErrorMemoryNotInWords = 1101,
+    ErrorAttemptToDeleteAnUndeletableTask = 1102,
+    ErrorReceivedMsgHasBeenRecycled = 1103,
 };
 
 //-----------------------------------------------------------------------------
@@ -396,9 +399,11 @@ class TicsBaseClass
   public:
     // Data
 
-    // Unique id number that is assigned to an instance on creation and
-    // deletion.
+    // Unique id number that is assigned to an instance on creation and deletion.
     static int IdCounter;
+
+    // Whenever we switch to a new task, we increment the session number. Used for error checking.
+    static int SessionNum;
 
     // The actual id. See the constructor and destructor.
     int Id = 0;
@@ -416,8 +421,6 @@ class TicsBaseClass
 
     // Overrides operator delete for all subclasses.
     static void operator delete(void *p);
-
-    // MDM bool InSafeMode() {return }
 };
 
 //-----------------------------------------------------------------------------
@@ -439,11 +442,14 @@ class NodeClass : public TicsBaseClass
     // Optional msg data for usage by users.
     int Data;
 
-    // A unique number that identifies a list that this node is in.
+    // MDM void * Ptr;
+
+    // A unique number that identifies the list that this node is in.
     // A ListId of 0 means the node is not contained in a list.
     int ListId = 0;
 
-    // A number that determines where in a list the node is inserted.
+    // A number used to determine where in a list the node is inserted. See
+    // ListClass::AddByPriority() for details.
     int Priority;
 
     // Functions
@@ -537,6 +543,9 @@ class MsgClass : public NodeClass
     /// The task receiving the message.
     TaskClass *Receiver;
 
+    /// The SessionNum in which this msg was retrieved in Recv().
+    int OriginalSessionNum = 0;
+
     // Functions
 
     // Constructor
@@ -593,6 +602,9 @@ class ListClass : public TicsBaseClass
     // Constructor.
     ListClass(int maxNodes = DefaultMaxNodes);
 
+    // Destructor.
+    ~ListClass();
+
     // Returns true if the arg is the head.
     bool IsHead(NodeClass *a) { return a == Head; }
 
@@ -620,7 +632,8 @@ class ListClass : public TicsBaseClass
     // Adds the node to the end of the list.
     void Add(NodeClass *a);
 
-    // Unlinks the node from the list. Defaults to the first node in the list.
+    // Unlinks the node from the list. If no arg list given, then it defaults
+    // to 0, which is interpreted as a request for the first node in the list.
     NodeClass *Remove(NodeClass *a = 0);
 
     // Remove and delete all the items in the list.
@@ -664,6 +677,7 @@ class DeleteListClass : public ListClass
     // Data
     enum
     {
+        // MDM Note: this has not yet ben implemented.
         // Always keep the "n" newest msgs in the list. Used as a flight recorder.
         // When the Flush function is called it deletes all msgs except the
         // newest "n" msgs. So, for example, if MinNumMsgsToKeep = 16, and
@@ -746,7 +760,7 @@ class StackClass : public TicsBaseClass
         DefaultStackPadSizeInBytes = 32,
 
         // The stack must be at least this large.
-        MinStackSizeInBytes = (1024 * 2),
+        MinStackSizeInBytes = (1024 * 1),
 
         // The stack must not exceed this size.
         MaxStackSizeInBytes = (1024 * 8),
@@ -913,6 +927,9 @@ class TaskClass : public NodeClass
 
         // If set, this task is a system task.
         SystemTaskFlag = 4,
+
+        // If set, Tics will disallow the deletion of the task.
+        UndeletableTaskFlag = 8,
     };
 
     // Optional task name.
@@ -942,6 +959,9 @@ class TaskClass : public NodeClass
 
     // Returns true if this is a system task.
     bool IsASystemTask() { return Flags.IsSet(SystemTaskFlag); }
+
+    // Returns true if this is a system task.
+    bool IsAnUndeletableTask() { return Flags.IsSet(UndeletableTaskFlag); }
 
     // Check for stack overflow or underflow.
     void CheckStack() { Stack.Check(); }
@@ -1182,8 +1202,9 @@ class NodeHeaderClass : public TicsBaseClass
 //-----------------------------------------------------------------------------
 // MemNodeClass
 //
-// A header for memory blocks which are linked list elements of the memory
-// pool used by the overridden operators new and delete.
+// A memory block is made up of two sections, a header portion (NodeHeaderClass)
+// and a data portion that contains the actual user data. This class is the
+// data portion of the memory block.
 //-----------------------------------------------------------------------------
 class MemNodeClass : public NodeHeaderClass
 {
@@ -1256,7 +1277,7 @@ class MemNodeListClass : public TicsBaseClass
     // Adds a "deleted" node back into the memory pool. Used to recycle a freed up node.
     void Add(MemNodeClass *item);
 
-    // Removes a block from the memory pool. Used to allocate a node.
+    // Removes a block from the linked list memory pool. Used to allocate a node.
     MemNodeClass *Remove(int numBytesRequested);
 };
 

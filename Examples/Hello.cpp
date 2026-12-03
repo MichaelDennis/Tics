@@ -91,14 +91,11 @@ void HelloTaskClass::Task(void)
 
 int main()
 {
-    while (true)
-    {
-        // Create the hello task.
-        HelloTask = new HelloTaskClass("Hello");
+    // Create the hello task.
+    HelloTask = new HelloTaskClass("Hello");
 
-        // Start tasking.
-        Suspend();
-    }
+    // Start tasking.
+    Suspend();
 
     // We will never get here.
     return 0;

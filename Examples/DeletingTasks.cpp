@@ -84,7 +84,7 @@ void TaskAClass::Task()
         // Let the user know that we deleted TaskB.
         cout << "TaskB was deleted by TaskA.\n\n";
 
-        // Now wait a second.
+        // Now wait a bit.
         Pause(100);
     }
 }

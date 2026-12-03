@@ -15,9 +15,7 @@
 // the receiving task to the ReadyList).
 //
 // The Schedule() function is for Tics internal us only. It adds a msg
-// named ScheduleMsg to the ReadyList. The Suspend() function does
-// add msgs named ScheduleMsg
-// is for Tics internal use only. It adds a msg to the ReadyList
+// named ScheduleMsg to the ReadyList.
 //
 // The difference is that for case 1, the task receives a msg, and for case
 // 2, it does not. So if the task is waiting for a msg to arrive,

@@ -60,8 +60,11 @@
                 "-mcpu=cortex-m3",
                 "-mthumb",
                 "-O0",
-                "--specs=nano.specs",
-                "--specs=nosys.specs",
+                "-nostdlib",
+                "-ffreestanding",
+                "-fno-exceptions",
+                "-fno-rtti",
+                "-fno-use-cxa-atexit",
                 "-ggdb3",
                 "-I${workspaceFolder}/Source",
                 "-T${workspaceFolder}/Source/Target/Arm32/mps2_an385.ld",
@@ -70,7 +73,8 @@
                 "${workspaceFolder}/Source/Target/Arm32/Target.cpp",
                 "${workspaceFolder}/Source/Target/Arm32/Target.s",
                 "-o",
-                "${workspaceFolder}/Bin/Main.elf"
+                "${workspaceFolder}/Bin/Main.elf",
+                "-lgcc"
             ],
             "group": "build",
             "problemMatcher": "$gcc"
@@ -82,11 +86,12 @@
             "args": [
                 "-mcpu=cortex-m4",
                 "-mthumb",
-                "-mfpu=fpv4-sp-d16",
-                "-mfloat-abi=hard",
                 "-O0",
-                "--specs=nano.specs",
-                "--specs=nosys.specs",
+                "-nostdlib",
+                "-ffreestanding",
+                "-fno-exceptions",
+                "-fno-rtti",
+                "-fno-use-cxa-atexit",
                 "-ggdb3",
                 "-I${workspaceFolder}/Source",
                 "-T${workspaceFolder}/Source/Target/Arm32/stm32f401re.ld",
@@ -95,7 +100,35 @@
                 "${workspaceFolder}/Source/Target/Arm32/Target.cpp",
                 "${workspaceFolder}/Source/Target/Arm32/Target.s",
                 "-o",
-                "${workspaceFolder}/Bin/Main.elf"
+                "${workspaceFolder}/Bin/Main.elf",
+                "-lgcc"
+            ],
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build Tics ARM32 Nucleo-F446RE (Real)",
+            "type": "shell",
+            "command": "arm-none-eabi-g++",
+            "args": [
+                "-mcpu=cortex-m4",
+                "-mthumb",
+                "-O0",
+                "-nostdlib",
+                "-ffreestanding",
+                "-fno-exceptions",
+                "-fno-rtti",
+                "-fno-use-cxa-atexit",
+                "-ggdb3",
+                "-I${workspaceFolder}/Source",
+                "-T${workspaceFolder}/Source/Target/Arm32/stm32f446re.ld",
+                "${file}",
+                "${workspaceFolder}/Source/Tics.cpp",
+                "${workspaceFolder}/Source/Target/Arm32/Target.cpp",
+                "${workspaceFolder}/Source/Target/Arm32/Target.s",
+                "-o",
+                "${workspaceFolder}/Bin/Main.elf",
+                "-lgcc"
             ],
             "group": "build",
             "problemMatcher": "$gcc"
@@ -139,11 +172,50 @@
             "label": "start-stlink-gdbserver-f401re",
             "type": "shell",
             "command": "openocd -f interface/stlink.cfg -f target/stm32f4x.cfg",
-            "isBackground": false,
-            "problemMatcher": [],
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": [
+                    {
+                        "regexp": ".",
+                        "file": 1,
+                        "location": 2,
+                        "message": 3
+                    }
+                ],
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "Open On-Chip Debugger",
+                    "endsPattern": "Listening on port 3333 for gdb connections"
+                }
+            },
             "dependsOn": "Build Tics ARM32 Nucleo-F401RE (Real)",
             "presentation": {
-                "reveal": "never"
+                "reveal": "silent"
+            }
+        },
+        {
+            "label": "start-stlink-gdbserver-f446re",
+            "type": "shell",
+            "command": "openocd -f interface/stlink.cfg -f target/stm32f4x.cfg",
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": [
+                    {
+                        "regexp": ".",
+                        "file": 1,
+                        "location": 2,
+                        "message": 3
+                    }
+                ],
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "Open On-Chip Debugger",
+                    "endsPattern": "Listening on port 3333 for gdb connections"
+                }
+            },
+            "dependsOn": "Build Tics ARM32 Nucleo-F446RE (Real)",
+            "presentation": {
+                "reveal": "silent"
             }
         },
         {

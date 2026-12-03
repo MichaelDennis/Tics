@@ -214,58 +214,6 @@ extern "C"
     //-----------------------------------------------------------------------------
     void TimerTickIsr(void) { SystemTickCount++; }
 
-    //-----------------------------------------------------------------------------
-    ///\brief  Mandatory POSIX low-level system compliance stubs
-    ///
-    /// Even though we are not using the functions listed below, we need to
-    /// define dummy versions to satisfy the linker, otherwise we will get
-    /// unresolved references when we try to link.
-    //-----------------------------------------------------------------------------
-    int _kill(int pid, int sig)
-    {
-        (void)pid;
-        (void)sig;
-        return -1;
-    }
-
-    int _getpid(void) { return 1; }
-
-    caddr_t _sbrk(int incr)
-    {
-        (void)incr;
-        return (caddr_t)0;
-    }
-
-    int _close(int file)
-    {
-        (void)file;
-        return -1;
-    }
-
-    int _lseek(int file, int ptr, int dir)
-    {
-        (void)file;
-        (void)ptr;
-        (void)dir;
-        return -1;
-    }
-
-    int _read(int file, char *ptr, int len)
-    {
-        (void)file;
-        (void)ptr;
-        (void)len;
-        return -1;
-    }
-
-    int _write(int file, char *ptr, int len)
-    {
-        (void)file;
-        (void)ptr;
-        (void)len;
-        return -1;
-    }
-
 } /// extern "C"
 
 } // namespace TicsNameSpace

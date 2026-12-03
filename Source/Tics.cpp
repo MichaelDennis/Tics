@@ -44,9 +44,13 @@
 
 namespace TicsNameSpace
 {
-// Initialize the static Tics base class Id counter. All Tics class ultimately inherit from
-// TicsBaseClass.
+// Initialize the static Tics base class Id counter. All Tics class
+// ultimately inherit from TicsBaseClass.
 int TicsBaseClass::IdCounter = 0;
+
+// Whenever we switch to a new task, we increment the session number.
+// Used for error checking.
+int TicsBaseClass::SessionNum = 0;
 
 // Msgs are created by allocating a memory block from this area.
 // An instance of MemMgrClass class is created to manage this space.
@@ -62,7 +66,7 @@ int MemMgrSpace[SizeMemMgr / sizeof(int)];
 // out when needed. See MemMgrSpace[] above.
 MemMgrClass MemMgr(MemMgrSpace, SizeMemMgr);
 
-// Various flags used by Tics. See Tics.hpp for flag definitions.
+// Various flags used by Tics. Setting SafeModeFlag which performs extra checks.
 FlagsClass TicsFlags(SafeModeFlag);
 
 // List of tasks waiting to run. Actually it's a list of msgs which include a pointer to
@@ -135,7 +139,7 @@ StackClass::StackClass(int stackSizeInBytes, int stackPadSizeInBytes)
     // Check the stack size.
     if (StackSizeIsValid(stackSizeInBytes) == false)
     {
-        ErrorHandler.Report(ErrorMsgInvalidStackSize);
+        ErrorHandler.Report(ErrorInvalidStackSize);
     }
 
     // SavedSp is used to save the SP of the task being switched out.
@@ -151,7 +155,7 @@ StackClass::StackClass(int stackSizeInBytes, int stackPadSizeInBytes)
     // Check the stack size parameter and generate an error if it is out of range.
     if (stackSizeInBytes > MaxStackSizeInBytes || stackSizeInBytes < MinStackSizeInBytes)
     {
-        ErrorHandler.Report(ErrorMsgInvalidStackSize);
+        ErrorHandler.Report(ErrorInvalidStackSize);
     }
 
     // Get the StackSizeInBytes based on a stack composed of multiples of sizeof(StackType).
@@ -370,7 +374,7 @@ void TaskClass::Suspend(void)
     Stack.Check();
 
     // We are now on the NextTask's stack. So, update the CurrentTask.
-    CurrentTask = NextTask;
+    UpdateCurrentTask(NextTask);
 
     // Check the incoming task's stack.
     CurrentTask->Stack.Check();
@@ -435,7 +439,7 @@ bool MsgListClass::RemoveTaskReferences(TaskClass *task)
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Remove and delete one or more occurrences of a pointer to a
+/// \brief Remove and delete zero or more occurrences of a pointer to a
 /// a node from this list.
 ///
 /// \param nodeToDelete - A pointer to the node to remove from the list.
@@ -509,7 +513,7 @@ void ListClass::Insert(NodeClass *a, NodeClass *b)
     // Check to see if we're at the maximum allowed number of msgs.
     if (IsFull())
     {
-        ErrorHandler.Report(ErrorMsgListIsFullCannotInsert);
+        ErrorHandler.Report(ErrorListIsFullCannotInsert);
     }
 
     // Check for any issues before inserting the node a after b.
@@ -574,8 +578,19 @@ void ListClass::AddByPriority(NodeClass *a)
     // Get the priority. of the node to add.
     aPriority = a->Priority;
 
+    // First, check for a high priority msg.
+    if (aPriority > Head->Next->Priority)
+    {
+        // Insert node a at the front of the list (after the Head).
+        Insert(a, Head);
+
+        // No need to traverse the list, so return.
+        return;
+    }
+
     // Scan the list by priority in reverse order, and insert accordingly. We scan in
-    // reverse order because most of the time we'll be adding to the end of the list.
+    // reverse order because most of the time we'll be adding to the end of the list,
+    // since typically, msgs wil be sent at the default priority (MediumPriority).
     for (b = Tail->Prev; b != Head; b = b->Prev)
     {
         bPriority = b->Priority;
@@ -966,6 +981,23 @@ ListClass::ListClass(int maxNodes) : MaxNodes(maxNodes)
 }
 
 //-----------------------------------------------------------------------------
+/// \brief ListClass destructor.
+///
+/// The list is doubly linked, with permanent Head and Tail nodes, which makes
+/// for easier coding and understanding. A list is deleted by first flushing out
+/// all the list nodes by calling the Flush() member function, then deleting
+/// the list object itself.
+//-----------------------------------------------------------------------------
+ListClass::~ListClass()
+{
+    // Delete all the linked list nodes.
+    Flush();
+
+    // There is nothing else to do. The delete operator will delete
+    // the ListClass object itself.
+}
+
+//-----------------------------------------------------------------------------
 /// \brief Sends a msg from within an isr to a task.
 ///
 /// The normal TaskClass::Send() function cannot be used from within an isr
@@ -1037,7 +1069,7 @@ void TaskClass::Wait(FifoClass *fifo, void *data)
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Remove and delete one or more occurrences of a task from the TaskList.
+/// \brief Remove and delete zero or more occurrences of a task from the TaskList.
 ///
 /// \param task - The task to remove and delete.
 //-----------------------------------------------------------------------------
@@ -1224,7 +1256,7 @@ TaskClass::TaskClass(const char *name, int priority, unsigned int flags, int sta
     // If the priority is not valid...
     if (!InRange(MinPriority, MaxPriority, priority))
     {
-        ErrorHandler.Report(ErrorMsgInvalidPriority);
+        ErrorHandler.Report(ErrorInvalidPriority);
     }
 
     // Add the task to the list of active tasks.
@@ -1267,6 +1299,12 @@ TaskClass::~TaskClass()
         ErrorHandler.Report(ErrorAttemptToDeleteASystemTask);
     }
 
+    // You can't delete tasks marked as undeletable.
+    if (IsAnUndeletableTask())
+    {
+        ErrorHandler.Report(ErrorAttemptToDeleteAnUndeletableTask);
+    }
+
     // Remove all the msg's from this task's msg list.
     MsgList.Flush();
 
@@ -1288,7 +1326,14 @@ TaskClass::~TaskClass()
     // Check TaskList integrity.
     TaskList.CheckListIntegrity();
 
-    // Check the InterfaceFifo for any occurrences of this task.
+    // We cannot check the InterfaceFifo for any occurrences of this task because
+    // the InterfaceFifo is subject to interrupts. And even if interrupts were not an
+    // issue, extracting a task from inside a fifo is a messy job. However,
+    // the CheckForInterrupts() function removes the task from the InterfaceFifo,
+    // and checks to see if it exists, and if it does not exist, then an error
+    // is generated. The best approach is to not delete interrupt handler tasks.
+    // And to be safe, interrupt handler tasks should be marked as undeletable
+    // by setting the the TaskClass Flags bit named UndeletableTaskFlag.
     // InterfaceFifo.RemoveTaskReferences(task);
 
     //"Remove()" unlinks the task itself from the TaskList, but it does not delete it.
@@ -1381,6 +1426,9 @@ MsgClass *TaskClass::Recv(int msgNum)
         {
             // Remove the found msg from the msg list.
             MsgList.Remove(msg);
+
+            // Record the current SessionNum. Used for error checking.
+            msg->OriginalSessionNum = SessionNum;
 
             // Add the msg to the delete list, which means that the msg will be deleted on the
             // next Suspend() call. It will survive until the task relinquishes control by
@@ -1672,6 +1720,12 @@ void TaskClass::Reply(MsgClass *receivedMsg, int msgNum, int data, int delay, in
         ErrorHandler.Report(ErrorNullPointerInTaskClassReply);
     }
 
+    // If the session number has changed, then the receivedMsg has already
+    // been recycled, and therefore its Sender field is invalid.
+    if (receivedMsg->OriginalSessionNum != SessionNum)
+    {
+        ErrorHandler.Report(ErrorReceivedMsgHasBeenRecycled);
+    }
     // Reply by sending a msg to the sender of the received msg.
     Send(receivedMsg->Sender, msgNum, data, delay, priority, sender);
 }
@@ -1761,10 +1815,10 @@ void MsgClass::CheckParameters()
         ErrorHandler.Report(ErrorMsgDelayIsOutOfRange);
     }
 
-    // Make sure we have a non-zero receiver task.
-    if (Receiver == 0)
+    // Make sure we have a valid receiver task. MDM call without using system task.
+    if (TicsSystemTask.TaskExists(Receiver) == false)
     {
-        ErrorHandler.Report(ErrorMsgReceiverTaskPtrIsNull);
+        ErrorHandler.Report(ErrorReceiverTaskPtrIsNull);
     }
 }
 
@@ -1807,7 +1861,7 @@ MsgClass *TaskClass::Send(MsgClass *msg)
     // Make sure that the receiver task exists.
     if (TaskExists(msg->Receiver) == false)
     {
-        ErrorHandler.Report(ErrorMsgReceiverTaskDoesNotExist);
+        ErrorHandler.Report(ErrorReceiverTaskDoesNotExist);
     }
 
     // If the sender is 0, then make the sender this task.
@@ -1874,60 +1928,6 @@ void DummyTaskClass::Task()
 }
 
 //-----------------------------------------------------------------------------
-// Define the Hello Task class - you must inherit from TaskClass and
-// implement the virtual function "Task".
-//-----------------------------------------------------------------------------
-class HelloTaskClass : public TaskClass
-{
-  public:
-    // Functions
-
-    HelloTaskClass(const char *name) : TaskClass(name) {}
-    void Task();
-};
-
-//-----------------------------------------------------------------------------
-// Pointer the hello task. Used in main() to create the hello task.
-//-----------------------------------------------------------------------------
-HelloTaskClass *HelloTask;
-
-//-----------------------------------------------------------------------------
-// Implement the Hello Task function.
-//-----------------------------------------------------------------------------
-void HelloTaskClass::Task(void)
-{
-    volatile int i = 0;
-
-    // The task body is always an infinite loop.
-    while (true)
-    {
-        // Output the string followed by a counter value.
-        // MDM cout << "Hello World! " << i << endl;
-
-        // Sleep for one second.
-        Pause(1000);
-
-        // Bump the counter.
-        i++;
-    }
-}
-
-//-----------------------------------------------------------------------------
-// Create HelloTask and start tasking.
-//-----------------------------------------------------------------------------
-int MyMain()
-{
-    // Create the hello task.
-    HelloTask = new HelloTaskClass("HelloTask");
-
-    // Start tasking.
-    Suspend();
-
-    // We will never get here.
-    return 0;
-}
-
-//-----------------------------------------------------------------------------
 /// \brief The StartupTask ia the first task to run after power-on.
 ///
 /// This task serves as the NextTask so that the very first context switch
@@ -1940,8 +1940,6 @@ void StartupTaskClass::Task()
 
     // Initialize target hardware.
     TargetInit();
-
-    MyMain();
 
     while (true)
     {
@@ -2026,13 +2024,13 @@ void MemCopy(void *dst, void *src, int numChars)
     // Check for null pointers.
     if (dst == 0 || src == 0)
     {
-        ErrorHandler.Report(ErrorMsgNullPointerInMemCopy);
+        ErrorHandler.Report(ErrorNullPointerInMemCopy);
     }
 
     // Check for invalid number of chars to be copied.
     if (numChars <= 0)
     {
-        ErrorHandler.Report(ErrorMsgInvalidNumCharsInMemCopy);
+        ErrorHandler.Report(ErrorInvalidNumCharsInMemCopy);
     }
 
     // Check for overlap.
@@ -2041,7 +2039,7 @@ void MemCopy(void *dst, void *src, int numChars)
     // We use integer values to avoid being optimized away.
     if (!(dValue >= sValue + numChars || sValue >= dValue + numChars))
     {
-        ErrorHandler.Report(ErrorMsgOverlapInMemCopy);
+        ErrorHandler.Report(ErrorOverlapInMemCopy);
     }
 
     // Copy loop.
@@ -2114,13 +2112,13 @@ void MemSet(void *dst, int numChars, char data)
     // Check for null pointer.
     if (dst == 0)
     {
-        ErrorHandler.Report(ErrorMsgNullPointerInMemSet);
+        ErrorHandler.Report(ErrorNullPointerInMemSet);
     }
 
     // Check for invalid numChars.
     if (numChars <= 0 || numChars > MaxNumMemSetChars)
     {
-        ErrorHandler.Report(ErrorMsgInvalidNumCharsInMemSet);
+        ErrorHandler.Report(ErrorInvalidNumCharsInMemSet);
     }
 
     // Fill the destination with the indicated data value.
@@ -2255,7 +2253,7 @@ void *FifoClass::Remove(void *item)
     if (IsEmpty())
     {
         // No items to remove.
-        ErrorHandler.Report(ErrorMsgAttemptToRemoveFromAnEmptyFifo);
+        ErrorHandler.Report(ErrorAttemptToRemoveFromAnEmptyFifo);
     }
 
     // Advance to the next item.
@@ -2676,19 +2674,19 @@ void ListClass::CheckListIntegrity(void)
     // Check head and tail pointers.
     if (Head != &ActualHead || Tail != &ActualTail)
     {
-        ErrorHandler.Report(ErrorMsgListHeadOrTailCorruption);
+        ErrorHandler.Report(ErrorListHeadOrTailCorruption);
     }
 
     // Head->Prev should point to the tail, and Tail->Next should point to the head.
     if (Head->Prev != Tail || Tail->Next != Head)
     {
-        ErrorHandler.Report(ErrorMsgListHeadOrTailLinkageIssue);
+        ErrorHandler.Report(ErrorListHeadOrTailLinkageIssue);
     }
 
     // Check head and tail priorities.
     if (Head->Priority != HeadPriority || Tail->Priority != TailPriority)
     {
-        ErrorHandler.Report(ErrorMsgListHeadOrTailPriorityIssue);
+        ErrorHandler.Report(ErrorListHeadOrTailPriorityIssue);
     }
 
     // Make sure that we can traverse the list and check each node.
@@ -2697,7 +2695,7 @@ void ListClass::CheckListIntegrity(void)
         // Check to see if we have too many nodes in the list.
         if (loopCounter > DefaultMaxNodes)
         {
-            ErrorHandler.Report(ErrorMsgMaxNumberOfListNodesExceeded);
+            ErrorHandler.Report(ErrorMaxNumberOfListNodesExceeded);
         }
     }
 
@@ -2732,7 +2730,7 @@ void ListClass::DoInsertSafetyChecks(NodeClass *a, NodeClass *b)
     // Both msgs must be defined.
     if (a == 0 || b == 0)
     {
-        ErrorHandler.Report(ErrorMsgArgNotDefined);
+        ErrorHandler.Report(ErrorArgNotDefined);
     }
 
     // If msg a is already in a list, then we can't insert it.
@@ -2956,7 +2954,7 @@ TaskClass *TaskListClass::GetTaskPointer(const char *name)
         }
     }
     // If no match is found, report an error.
-    ErrorHandler.Report(ErrorMsgNoMatchForTaskName);
+    ErrorHandler.Report(ErrorNoMatchForTaskName);
 
     // To make the compiler happy, since we won't return from reporting the error.
     return 0;
@@ -2981,6 +2979,19 @@ bool SafeModeIsOff() { return TicsFlags.IsClr(SafeModeFlag); }
 bool SafeModeIsOn() { return TicsFlags.IsSet(SafeModeFlag); }
 
 //-----------------------------------------------------------------------------
+/// \brief Update the CurrentTask.
+///
+//-----------------------------------------------------------------------------
+void UpdateCurrentTask(TaskClass *nextTask)
+{
+    // Update CurrentTask.
+    CurrentTask = nextTask;
+
+    // Update the session number.
+    TicsBaseClass::SessionNum++;
+}
+
+//-----------------------------------------------------------------------------
 /// A task is started by pushing its start address onto its stack, and popping
 /// it off the stack when it is its turn to run. However, since each stack slot
 /// can hold only one word, an address like MyTask->Task() will not fit, since
@@ -2992,7 +3003,7 @@ bool SafeModeIsOn() { return TicsFlags.IsSet(SafeModeFlag); }
 void TrampolineToNewTask()
 {
     // Update the current task to the task we are now starting.
-    CurrentTask = NextTask;
+    UpdateCurrentTask(NextTask);
 
     // Check the stack for overflow, etc.
     CurrentTask->Stack.Check();
@@ -3001,7 +3012,7 @@ void TrampolineToNewTask()
     CurrentTask->Task();
 
     // If we come here, have returned from a task, which is not allowed.
-    ErrorHandler.Report(ErrorMsgAttemptToReturnFromATask);
+    ErrorHandler.Report(ErrorAttemptToReturnFromATask);
 }
 
 //-----------------------------------------------------------------------------

@@ -61,14 +61,14 @@
             "program": "${workspaceFolder}/Bin/Main.elf",
             "MIMode": "gdb",
             "miDebuggerPath": "gdb-multiarch",
-            "miDebuggerServerAddress": "localhost:4242",
+            "miDebuggerServerAddress": "localhost:3333",
             "cwd": "${workspaceFolder}",
             "stopAtEntry": true,
             "preLaunchTask": "start-stlink-gdbserver-f401re",
             "setupCommands": [
                 {
                     "description": "Connect to ST-Link GDB server",
-                    "text": "-target-select remote localhost:4242",
+                    "text": "-target-select remote localhost:3333",
                     "ignoreFailures": false
                 },
                 {
@@ -80,6 +80,60 @@
                     "description": "Reset and halt",
                     "text": "-interpreter-exec console \"monitor reset halt\"",
                     "ignoreFailures": true
+                },
+                {
+                    "description": "Flash ELF binary into STM32 Flash",
+                    "text": "-interpreter-exec console \"load\"",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Reset after flashing",
+                    "text": "-interpreter-exec console \"monitor reset halt\"",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Enable pretty-printing",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ]
+        },
+        {
+            "name": "Debug Tics ARM32 Nucleo-F446RE (Real - Built-in ST-Link, No Box)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/Bin/Main.elf",
+            "MIMode": "gdb",
+            "miDebuggerPath": "gdb-multiarch",
+            "miDebuggerServerAddress": "localhost:3333",
+            "cwd": "${workspaceFolder}",
+            "stopAtEntry": true,
+            "preLaunchTask": "start-stlink-gdbserver-f446re",
+            "setupCommands": [
+                {
+                    "description": "Connect to ST-Link GDB server",
+                    "text": "-target-select remote localhost:3333",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Set architecture arm",
+                    "text": "set architecture arm",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Reset and halt",
+                    "text": "-interpreter-exec console \"monitor reset halt\"",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Flash ELF binary into STM32 Flash",
+                    "text": "-interpreter-exec console \"load\"",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Reset after flashing",
+                    "text": "-interpreter-exec console \"monitor reset halt\"",
+                    "ignoreFailures": false
                 },
                 {
                     "description": "Enable pretty-printing",
