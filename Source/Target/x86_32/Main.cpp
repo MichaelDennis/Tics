@@ -97,6 +97,7 @@ using namespace TicsNameSpace;
 // Define the Hello Task class - you must inherit from TaskClass and
 // implement the virtual function "Task".
 //-----------------------------------------------------------------------------
+
 class HelloTaskClass : public TaskClass
 {
   public:

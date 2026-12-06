@@ -2011,11 +2011,11 @@ void TicsSystemTaskClass::Task()
 /// \param src - Where to copy from.
 /// \param numChars - The number of bytes to copy.
 //-----------------------------------------------------------------------------
-void MemCopy(void *dst, void *src, int numChars)
+void MemCopy(volatile void *dst, const volatile void *src, int numChars)
 {
-    // Cast dst and src to char pointers.
-    char *d = (char *)(dst);
-    char *s = (char *)(src);
+    // Cast dst and src to volatile char pointers.
+    volatile char *d = (volatile char *)(dst);
+    const volatile char *s = (const volatile char *)(src);
 
     // Convert the pointers to unsigned integers for compare checks.
     uintptr_t dValue = (uintptr_t)d;
@@ -2233,11 +2233,14 @@ void FifoClass::Add(void *item)
         ErrorHandler.Report(ErrorAttemptToAddToAFullFifo);
     }
 
-    // Advance to the next slot.
-    Rear = Bump(Rear);
+    // Compute the next slot address without publishing Rear yet.
+    void *nextRear = Bump(Rear);
 
-    // Copy the item to the slot.
-    MemCopy(Rear, item, SlotSizeInBytes);
+    // Copy the item to the new slot first.
+    MemCopy(nextRear, item, SlotSizeInBytes);
+
+    // Publish the updated Rear pointer now that the data is safely in place.
+    Rear = nextRear;
 }
 
 //-----------------------------------------------------------------------------
@@ -2256,11 +2259,14 @@ void *FifoClass::Remove(void *item)
         ErrorHandler.Report(ErrorAttemptToRemoveFromAnEmptyFifo);
     }
 
-    // Advance to the next item.
-    Front = Bump(Front);
+    // Compute the next slot address without freeing the slot yet.
+    void *nextFront = Bump(Front);
 
-    // Copy the contents of the slot that Front points to to the item address.
-    MemCopy(item, Front, SlotSizeInBytes);
+    // Copy the contents of the slot out before advancing Front.
+    MemCopy(item, nextFront, SlotSizeInBytes);
+
+    // Advance Front now that the read is completely finished.
+    Front = nextFront;
 
     // Return the item address, which remains unchanged.
     return item;
@@ -2298,16 +2304,12 @@ bool FifoClass::IsFull()
 //-----------------------------------------------------------------------------
 int FifoClass::NumItems()
 {
-    int numItems;
+    // Convert byte pointers to zero-based slot indices.
+    uintptr_t FrontIndex = ((uintptr_t)Front - (uintptr_t)FifoSpace) / SlotSizeInBytes;
+    uintptr_t RearIndex = ((uintptr_t)Rear - (uintptr_t)FifoSpace) / SlotSizeInBytes;
 
-    // Convert these pointers to integers to avoid being optimized away.
-    uintptr_t FrontValue = (uintptr_t)Front;
-    uintptr_t RearValue = (uintptr_t)Rear;
-
-    // Compute the modular difference.
-    numItems = ModularSubtract(FrontValue, RearValue, NumSlots);
-
-    return numItems;
+    // Compute RearIndex - FrontIndex (mod NumSlots).
+    return ModularSubtract(RearIndex, FrontIndex, NumSlots);
 }
 
 //-----------------------------------------------------------------------------

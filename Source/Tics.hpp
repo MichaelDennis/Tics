@@ -838,10 +838,10 @@ class FifoClass : public TicsBaseClass
     };
 
     // Pointer to the oldest item in the fifo. Items are removed from the front.
-    void *Front;
+    void *volatile Front;
 
     // Pointer to the newest item in the fifo. Items are added to the rear.
-    void *Rear;
+    void *volatile Rear;
 
     // This is a pointer to the start of the space where the fifo lives.
     void *FifoSpace;
@@ -1434,7 +1434,7 @@ TimerTickType ReadTickCount();
 void CheckForSystemEvents();
 void CheckForInterrupts();
 void MemSet(void *dst, int numChars, char data);
-void MemCopy(void *dst, void *src, int numChars);
+void MemCopy(volatile void *dst, const volatile void *src, int numChars);
 void Suspend();
 bool DelayIsCorrect(TimerTickType delay);
 void TrampolineToNewTask();

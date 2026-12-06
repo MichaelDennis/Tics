@@ -69,7 +69,7 @@ class TaskBClass : public TaskClass
 };
 
 //-----------------------------------------------------------------------------
-// Define TaskB class
+// Define TaskC class
 //-----------------------------------------------------------------------------
 class TaskCClass : public TaskClass
 {
@@ -85,8 +85,6 @@ class TaskCClass : public TaskClass
 TaskAClass *TaskA;
 TaskBClass *TaskB;
 TaskCClass *TaskC[LenTaskC];
-TaskCClass *TaskC2;
-TaskCClass *TaskC3;
 
 //-----------------------------------------------------------------------------
 // Implement TaskA.
@@ -128,7 +126,6 @@ void TaskBClass::Task()
 
         // Yield() lets other tasks run, after which this task will resume.
         // (That's assuming all tasks and msgs are at the same priority.)
-        // Yield() is equivalent to Pause(0).
         Yield();
 
         // Pause(m) lets other tasks run until "m" clock ticks are up, after
@@ -147,6 +144,7 @@ void TaskBClass::Task()
         // Pause is not meant to be used for precise timing. It is good for timing
         // applications that don't require precision (polling a keypad for example).
 
+        // Pausing just to slow the loop down.
         cout << "Pausing for 1 second.  " << i++ << endl;
 
         Pause(1000);
@@ -162,11 +160,8 @@ void TaskCClass::Task()
 
     while (true)
     {
-        if (Name[0] == '1' && Name[1] == '9' && (++i % 1000) == 0)
-        {
-            // Test.
-            cout << Name << " " << endl;
-        }
+        // Test.
+        i++;
 
         // Test.
         Yield();
@@ -178,9 +173,6 @@ void TaskCClass::Task()
 //-----------------------------------------------------------------------------
 int main()
 {
-    const char *buf[] = {"0",  "1",  "2",  "3",  "4",  "5",  "6",  "7",  "8",  "9",
-                         "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"};
-
     // Instantiate TaskA.
     TaskA = new TaskAClass("TaskA");
 
@@ -188,10 +180,9 @@ int main()
     TaskB = new TaskBClass("TaskB");
 
     // Instantiate TaskC's.
-
     for (int i = 0; i < LenTaskC; i++)
     {
-        TaskC[i] = new TaskCClass(buf[i]);
+        TaskC[i] = new TaskCClass("TaskC");
     }
 
     // Start tasking.
