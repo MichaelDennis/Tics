@@ -886,9 +886,6 @@ class FifoClass : public TicsBaseClass
     // Returns true if the fifo is full.
     bool IsFull();
 
-    // The current number of items in the fifo.
-    int NumItems();
-
     // Resets the front and rear pointers.
     void Reset();
 };

@@ -2300,19 +2300,6 @@ bool FifoClass::IsFull()
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Returns the number of items (occupied slots) in the fifo.
-//-----------------------------------------------------------------------------
-int FifoClass::NumItems()
-{
-    // Convert byte pointers to zero-based slot indices.
-    uintptr_t FrontIndex = ((uintptr_t)Front - (uintptr_t)FifoSpace) / SlotSizeInBytes;
-    uintptr_t RearIndex = ((uintptr_t)Rear - (uintptr_t)FifoSpace) / SlotSizeInBytes;
-
-    // Compute RearIndex - FrontIndex (mod NumSlots).
-    return ModularSubtract(RearIndex, FrontIndex, NumSlots);
-}
-
-//-----------------------------------------------------------------------------
 /// \brief Performs all necessary fifo resets.
 //-----------------------------------------------------------------------------
 void FifoClass::Reset()
