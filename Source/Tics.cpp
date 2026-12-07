@@ -998,7 +998,7 @@ ListClass::~ListClass()
 }
 
 //-----------------------------------------------------------------------------
-/// \brief Sends a msg from within an isr to a task.
+/// \brief Sends a message from an ISR to a Tics task via the Interface FIFO.
 ///
 /// The normal TaskClass::Send() function cannot be used from within an isr
 /// because the linked list can get corrupted. Instead, a FifoClass
@@ -1015,27 +1015,36 @@ ListClass::~ListClass()
 /// \param fifo - The task's fifo.
 /// \param data - The data (msg) to be copied into the fifo slot.
 ///
+/// \return - Returns true if the message was queued, or false if the FIFO was full.
+///
 /// Note: There is no need for an arg that specifies the data size, because
-/// the fifo know its slot size. However, you must make sure that the size
+/// the fifo knows its slot size. However, you must make sure that the size
 /// of the data is the exact same size as the slot. This is done by creating
 /// a class like IsrDataClass, and specifying a slot size of sizeof(IsrDataClass)
 /// when you create the fifo. See Interrupts.cpp in the Examples folder to see
 /// how it is done.
 //-----------------------------------------------------------------------------
-void Send(TaskClass *task, FifoClass *fifo, void *data)
+bool Send(TaskClass *task, FifoClass *fifo, void *data)
 {
+    // Check for errors.
+    if (task == 0 || fifo == 0 || fifo->IsFull() || InterfaceFifo.IsFull() || data == 0)
+    {
+        return false;
+    }
+
     // Add the data block into the task's fifo. Make sure that the data buffer is the
     // exact same size as the slot. See Interrupts.cpp in the Examples folder.
     fifo->Add(data);
 
-    // Calling Schedule(task, true) adds a pointer to the task into the
-    // Interface Fifo. Note that there are two fifos, the Data fifo, which contains
-    // the msg sent to the handler task, and the Interface Fifo which contains
-    // a pointer to the handler task. The Interface Fifo is checked at
-    // each context switch, and if a task pointer is found in the Interface Fifo,
-    // the task is added to the ReadyList by calling Schedule(task, false) so that
-    // the handler task can run and pull the data from the Data Fifo.
-    Schedule(task, true);
+    // Schedule the task by adding it to the InterfaceFifo, rather
+    // than the Ready List to avoid list corruption.
+    // All interrupts must remain disabled while within the isr,
+    // otherwise the InterfaceFifo can be corrupted.
+    // The InterfaceFifo is checked at each context switch.
+    InterfaceFifo.Add((void *)&task);
+
+    // Return success.
+    return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -1123,23 +1132,14 @@ void TaskListClass::RemoveTaskReferences(TaskClass *task, bool removeTheTaskItse
 TimerTickType ReadTickCount() { return GetSystemTickCount(); }
 
 //-----------------------------------------------------------------------------
-/// \brief Add the indicated task to the Ready List or the InterruptFifo.
+/// \brief Add the indicated task to the Ready List.
 ///
 /// The Schedule function is for Tics internal use only. At the user level,
 /// the only approved way to schedule a task is to send a msg to it.
 ///
-/// If inIsr is true, the task is added to the Interface Fifo, and will be
-/// transferred to the Ready List on the next task switch, otherwise, if inIsr
-/// is false, the task is added directly to the Ready List.
-///
-/// Note: Isr's must not re-enable interrupts - ALL interrupts must remain disabled
-/// for the duration of the isr.
-///
 /// \param task - The task to schedule.
-///
-/// \param inIsr - Set to true if this function is being called from an isr.
 //-----------------------------------------------------------------------------
-void Schedule(TaskClass *task, bool inIsr)
+void Schedule(TaskClass *task)
 {
     // Make sure we have a non-null pointer.
     if (task == 0)
@@ -1147,21 +1147,8 @@ void Schedule(TaskClass *task, bool inIsr)
         ErrorHandler.Report(ErrorNullTaskPointerInSchedule);
     }
 
-    // If we're in an interrupt service routine...
-    if (inIsr)
-    {
-        // Schedule the task by adding it to the InterfaceFifo, rather
-        // than the Ready List to avoid list corruption.
-        // All interrupts must remain disabled while within the isr,
-        // otherwise the InterfaceFifo can be corrupted.
-        // The InterfaceFifo is checked at each context switch.
-        InterfaceFifo.Add((void *)&task);
-    }
-    else
-    {
-        // Add a msg to the task to the Ready List.
-        ReadyList.AddByPriority(new MsgClass(task, ScheduleMsg, 0, 0, task->Priority));
-    }
+    // Add a msg to the task to the Ready List.
+    ReadyList.AddByPriority(new MsgClass(task, ScheduleMsg, 0, 0, task->Priority));
 }
 
 //-----------------------------------------------------------------------------
@@ -1668,7 +1655,7 @@ void TaskClass::Schedule(TaskClass *task)
     }
 
     // Schedule the task to run. (Without the namespace qualifier we'd have recursion).
-    TicsNameSpace::Schedule(taskToSchedule, false);
+    TicsNameSpace::Schedule(taskToSchedule);
 }
 
 //-----------------------------------------------------------------------------

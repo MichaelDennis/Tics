@@ -1435,10 +1435,10 @@ void MemCopy(volatile void *dst, const volatile void *src, int numChars);
 void Suspend();
 bool DelayIsCorrect(TimerTickType delay);
 void TrampolineToNewTask();
-void Send(TaskClass *task, FifoClass *fifo, void *data);
+bool Send(TaskClass *task, FifoClass *fifo, void *data);
 void TargetInit();
 StackType *GetTaskStackPointer();
-void Schedule(TaskClass *task, bool inIsr = false);
+void Schedule(TaskClass *task);
 int ModularSubtract(uintptr_t a, uintptr_t b, uintptr_t modulus);
 int RoundUpToSizeofInt(int count);
 
