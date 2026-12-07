@@ -109,9 +109,6 @@ SOFTWARE.
 // Declare g_pfnVectors as an object type symbol identifier.
 .type g_pfnVectors, %object
 
-// Calculate the absolute size footprint of the vector object array.
-.size g_pfnVectors, .-g_pfnVectors
-
 //-----------------------------------------------------------------------------
 // Vector Table
 //-----------------------------------------------------------------------------
@@ -166,6 +163,10 @@ g_pfnVectors:
     // 0x3C: SysTick peripheral system core interval periodic exception timer handler.
     .word SysTick_Handler
 
+    // Calculate the absolute size footprint of the vector object array.
+    .size g_pfnVectors, .-g_pfnVectors
+
+
 //-----------------------------------------------------------------------------
 // Code Segment (.text)
 //-----------------------------------------------------------------------------
@@ -187,6 +188,10 @@ g_pfnVectors:
 //-----------------------------------------------------------------------------
 .thumb_func
 Reset_Handler:
+    // Reset the stack pointer.
+    ldr r0, =_estack
+    msr msp, r0
+
     // Load the starting address of the .bss uninitialized memory section.
     ldr r0, =__bss_start__
 
@@ -272,6 +277,9 @@ Reset_Handler:
     b   .ctor_loop
 
 .ctor_done:
+    // Enable interrupts by clearing the PRIMASK interrupt mask bit.
+    cpsie i
+
     // Hand off execution control to the main C++ application framework.
     bl  main
 

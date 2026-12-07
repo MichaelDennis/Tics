@@ -1437,6 +1437,7 @@ bool DelayIsCorrect(TimerTickType delay);
 void TrampolineToNewTask();
 bool Send(TaskClass *task, FifoClass *fifo, void *data);
 void TargetInit();
+void TicsRestart();
 StackType *GetTaskStackPointer();
 void Schedule(TaskClass *task);
 int ModularSubtract(uintptr_t a, uintptr_t b, uintptr_t modulus);

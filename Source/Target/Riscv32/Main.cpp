@@ -138,6 +138,8 @@ int main()
     // Create the hello task.
     HelloTask = new HelloTaskClass("Hello");
 
+    TicsRestart();
+
     // Start tasking.
     Suspend();
 

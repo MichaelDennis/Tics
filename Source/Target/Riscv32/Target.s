@@ -37,6 +37,12 @@ SOFTWARE.
 # Globals
 #-----------------------------------------------------------------------------
 
+# Export the Disable Interrupts symbol.
+.global DisableInterrupts
+
+# Declare DisableInterrupts as a function type symbol identifier.
+.type DisableInterrupts, %function
+
 # Export the Task Switch cooperative scheduling symbol.
 .global TaskSwitch
 
@@ -129,6 +135,18 @@ TaskSwitch:
 GetStackPointer:
     # Move the active Stack Pointer address into register a0 for the return value.
     mv a0, sp
+    ret
+
+#-----------------------------------------------------------------------------
+# Disable Interrupts: Clears Machine Interrupt Enable (MIE) in mstatus.
+#
+# Description:
+#   Disables machine-mode interrupts globally by clearing bit 3 (MIE) of the
+#   mstatus control and status register.
+#-----------------------------------------------------------------------------
+DisableInterrupts:
+    # Clear the Machine Interrupt Enable (MIE, bit 3) flag in mstatus.
+    csrci mstatus, 8
     ret
 
 .end

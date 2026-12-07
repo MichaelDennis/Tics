@@ -47,6 +47,13 @@ extern "C"
     // Assembly language function that returns the value of the current stack pointer.
     // See it in file Target.s.
     uintptr_t GetStackPointer();
+
+    // Assembly language function that disables interrupts.
+    // See it in file Target.s.
+    void DisableInterrupts();
+
+    // Standard picolibc C runtime startup entry point.
+    void _start();
 }
 
 //-----------------------------------------------------------------------------
@@ -79,6 +86,18 @@ static volatile uint32_t *const Rv32ClintMtimeAddr = (volatile uint32_t *)0x0200
 //-----------------------------------------------------------------------------
 // Functions
 //-----------------------------------------------------------------------------
+
+//-----------------------------------------------------------------------------
+// Perform a soft reset back to the runtime startup entry point.
+//-----------------------------------------------------------------------------
+void TicsRestart()
+{
+    // Disable interrupts prior to restarting the runtime.
+    DisableInterrupts();
+
+    // Jump to the standard picolibc runtime startup entry point.
+    _start();
+}
 
 //-----------------------------------------------------------------------------
 // This function performs all necessary hardware initializations.

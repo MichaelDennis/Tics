@@ -44,6 +44,7 @@ extern "C"
 {
     // This function returns the current value of the stack pointer register.
     uintptr_t GetStackPointer();
+    void Reset_Handler();
 }
 
 //-----------------------------------------------------------------------------
@@ -198,6 +199,15 @@ void StackClass::PrimeStack()
     *(--sp) = 5;
     *(--sp) = 4;
     SavedSp = (StackType *)sp;
+}
+
+//-----------------------------------------------------------------------------
+/// \brief This function performs a soft reset.
+//-----------------------------------------------------------------------------
+void TicsRestart()
+{
+    asm volatile("cpsid i" ::: "memory");
+    Reset_Handler();
 }
 
 //-----------------------------------------------------------------------------

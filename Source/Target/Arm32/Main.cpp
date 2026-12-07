@@ -43,6 +43,8 @@ using namespace std;
 //-----------------------------------------------------------------------------
 using namespace TicsNameSpace;
 
+int tempX = 0;
+
 //-----------------------------------------------------------------------------
 // Hello World example.
 //
@@ -140,6 +142,12 @@ void HelloTaskClass::Task(void)
     {
         // For debugging, add a logpoint here.
         i++;
+
+        // Test out TicsRestart().
+        if (tempX++ == 4)
+        {
+            TicsRestart();
+        }
 
         // Sleep for one second.
         Pause(1000);
