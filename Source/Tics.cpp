@@ -86,11 +86,8 @@ DelayListClass DelayList;
 // List of msgs that are marked for deletion. Msgs are valid while in the task that
 // was waiting for the msg. Once the task relinquishes control, after removing the msg
 // from the msg queue, the msg is added to the DeleteList. Then, at the next context switch,
-// Tic deletes every msg in the DeleteList.
+// Tics deletes every msg in the DeleteList.
 ListClass DeleteList;
-
-// List of user reset functions.
-ListClass UserResetList;
 
 // Pointer to the task that will be running after a context switch. CurrentTask is
 // set to NextTask immediately after the context switch.
@@ -266,7 +263,6 @@ void StackClass::Check(void)
         // Check to see if the stack pointer is in the pad area.
         if (unusedStackSizeInBytes < StackPadSizeInBytes)
         {
-            StackType *ptr = StackBottom;
             ErrorHandler.Report(ErrorStackOverFlow);
         }
     }
@@ -476,7 +472,7 @@ bool ListClass::Delete(NodeClass *nodeToDelete)
 /// \brief Remove and delete all occurrences of a node from a list based on the
 /// node Id.
 ///
-/// \param node - The id of the node to remove from the list.
+/// \param id - The id of the node to remove from the list.
 //-----------------------------------------------------------------------------
 bool ListClass::Delete(int id)
 {
@@ -676,7 +672,6 @@ void DelayListClass::CheckForTimeouts()
     NodeClass *node;
     NodeClass *nextNode;
     MsgClass *msg;
-    MsgClass *nextMsg;
     TimerTickType currentTime;
     int dtCurrent;
 
@@ -706,9 +701,6 @@ void DelayListClass::CheckForTimeouts()
 
         // Get the msg.
         msg = (MsgClass *)node;
-
-        // Get the next msg.
-        nextMsg = (MsgClass *)nextNode;
 
         // Get the signed difference between the current tick count and
         // timeout tick count for this msg. This handles timer wrap.
@@ -1468,7 +1460,7 @@ MsgClass *TaskClass::Recv(int *msgNumArray, int numMsgs)
     }
 
     // Check for invalid numMsgs.
-    if (numMsgs > MaxAllowedMsgsInRecv)
+    if (msgNumArray == 0 || numMsgs <= 0 || numMsgs > MaxAllowedMsgsInRecv)
     {
         ErrorHandler.Report(ErrorMaxAllowedMsgsInRecv);
     }
@@ -1883,7 +1875,7 @@ MsgClass *TaskClass::Send(MsgClass *msg)
 //-----------------------------------------------------------------------------
 /// \brief Determine if a task exists.
 ///
-/// \param receiver - A pointer to the task to check for existence.
+/// \param task - A pointer to the task to check for existence.
 ///
 /// \return true if the task exists, false otherwise.
 //-----------------------------------------------------------------------------
@@ -2058,7 +2050,7 @@ bool StringCompare(const char *a, const char *b)
     }
 
     // Compare loop.
-    for (int i = 0; i < (MaxNumStringChars - 1); i++)
+    for (int i = 0; i < MaxNumStringChars; i++)
     {
         // If the characters don't match, then fail.
         if (*a != *b)
@@ -2596,16 +2588,15 @@ void MemMgrClass::DeAllocate(void *p)
 //-----------------------------------------------------------------------------
 /// \brief Erase the entire memory space.
 ///
-/// \param p - A pointer to the memory block, not including the header.
-///
 /// Note: We assume that the memory is an array of 32-bit words.
 //-----------------------------------------------------------------------------
 void MemMgrClass::Erase(void)
 {
     int numWords;
+    int *wordPtr = (int *)MemoryStart;
 
     // Make sure memory is made up of 32-bit words.
-    if (MemorySizeInBytes & 0x3 != 0)
+    if ((MemorySizeInBytes & 0x3) != 0)
     {
         ErrorHandler.Report(ErrorMemoryNotInWords);
     }
@@ -2616,7 +2607,7 @@ void MemMgrClass::Erase(void)
     // Fill the memory array with zeros.
     for (int i = 0; i < numWords; i++)
     {
-        MemoryStart[i] = 0;
+        wordPtr[i] = 0;
     }
 }
 
@@ -2630,7 +2621,6 @@ MemMgrClass::MemMgrClass(void *memoryStart, int memorySizeInBytes)
     : MemoryStart((char *)memoryStart), MemoryEnd(((char *)memoryStart + memorySizeInBytes) - 1),
       CurrentOffset(0), MemorySizeInBytes(memorySizeInBytes), NumBytesAvailable(memorySizeInBytes)
 {
-    int temp = memorySizeInBytes;
 }
 
 //-----------------------------------------------------------------------------
@@ -2754,22 +2744,12 @@ void ListClass::DoInsertSafetyChecks(NodeClass *a, NodeClass *b)
 ///
 /// Note that a value of 0 is allowed, but it will timeout on the first timer check.
 ///
-/// \param a - The msg to add.
-/// \param b - the msg to add after.
+/// \param delay - The number of system clock ticks, typically used in Pause(),
+/// deferred msgs, etc.
 ///
 /// \return true if the delay is within bounds, false otherwise.
 //-----------------------------------------------------------------------------
-bool DelayIsCorrect(TimerTickType delay)
-{
-    if (delay < 0 || delay > MaxTimerSize)
-    {
-        return false;
-    }
-    else
-    {
-        return true;
-    }
-}
+bool DelayIsCorrect(TimerTickType delay) { return delay <= MaxTimerSize; }
 
 //-----------------------------------------------------------------------------
 /// \brief Allocate space for a TicsBaseClass object.
@@ -2998,6 +2978,7 @@ void TrampolineToNewTask()
 ///
 /// \param a The minuend (leftmost number).
 /// \param b The subtrahend (rightmost number).
+/// \param modulus The modulus to use when computing the difference.
 ///
 /// \return Returns the modular difference a - b.
 //-----------------------------------------------------------------------------
@@ -3058,7 +3039,7 @@ unsigned int RoundUpToSizeofInt(unsigned int numBytes)
 /// registers can be saved on its stack, after which the StartupTask can run.
 /// The DummyTask never runs again. Its only purpose is to be the CurrentTask
 /// when Tics starts up because the task switching code assumes a CurrentTask.
-/// THis allows the StartupTask to be switched in.
+/// This allows the StartupTask to be switched in.
 //-----------------------------------------------------------------------------
 DummyTaskClass::DummyTaskClass(const char *name)
     : TaskClass(name, DummyTaskPriority, (DoNotScheduleTaskOnCreationFlag | SystemTaskFlag))

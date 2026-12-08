@@ -1,26 +1,26 @@
 /*
-
 MIT License
 
-Copyright (c) 2026 Michael Dennis McDonnell
+ Copyright (c) 2026 Michael Dennis McDonnell
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files(the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions :
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files(the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions :
 
-copies or substantial portions of the Software.
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ */
 
 //-----------------------------------------------------------------------------
 // Copyright (c) 2026, Tics Realtime (Michael Dennis McDonnell)
@@ -73,7 +73,6 @@ class TaskClass;
 class FifoClass;
 class MemNodeClass;
 class MemMgrClass;
-class ContextSwitchX86GppClass;
 class TicsSystemTaskClass;
 class DummyTaskClass;
 class StartupTaskClass;
@@ -87,7 +86,6 @@ void UpdateCurrentTask(TaskClass *nextTask);
 //-----------------------------------------------------------------------------
 /// C++ Externals
 //-----------------------------------------------------------------------------
-extern TicsSystemTaskClass TicsSystemTask;
 
 //-----------------------------------------------------------------------------
 // Defines
@@ -143,7 +141,7 @@ enum TicsNamespaceEnum
     SixteenByteBoundaryMask = ~0xf,
 
     //---------------------------------------------------------------------------
-    // Tics system flags. Thee flags apply to all tasks.
+    // Tics system flags. These flags apply to all tasks.
     //---------------------------------------------------------------------------
 
     // When set, this flag performs extra checking.
@@ -168,7 +166,7 @@ enum NodePriorityEnum
     // Forces the Head to be the first node in the list.
     HeadPriority = 10000,
 
-    // The DummyTask should run first, so make it the hightest system level priority.
+    // The DummyTask should run first, so make it the highest system level priority.
     DummyTaskPriority = HeadPriority - 1,
 
     // The StartupTask should run second, so give it a priority 1 less than the DummyTask.
@@ -371,7 +369,6 @@ enum ErrorMsgEnum
     ErrorDynamicMemoryAllocationIsBlocked = 1089,
     ErrorNumNodesInListIsInvalid = 1090,
     ErrorInvalidNumCharsInMemSet = 1091,
-    ErrorOverlapErrorInMemCopy = 1092,
     ErrorUserCannotProvideFifoSpace = 1093,
     ErrorNullPointerInTaskClassReply = 1094,
     ErrorReceiverIsNullInMsgClassInit = 1095,
@@ -981,7 +978,7 @@ class TaskClass : public NodeClass
     // Deletes a sent msg.
     bool Cancel(MsgClass *msg, int nodeId = 0);
 
-    // Adds the task to the Ready List. If the task arg is 0, then "this" task is used.
+    // Adds the task to the Ready List.
     void Schedule(TaskClass *task = 0);
 
     // Send a pre-made msg.
@@ -1105,7 +1102,7 @@ class StartupTaskClass : public TaskClass
 // switch to the DummyTask. As mentioned above, that is the whole purpose
 // behind the DummyTask - to act as the CurrentTask so that when StartupTask
 // is pulled out of the ReadyList, the DummyTask acts as the CurrentTask so
-// so that the task switching logic can work properly.
+// that the task switching logic can work properly.
 //-----------------------------------------------------------------------------
 class DummyTaskClass : public TaskClass
 {
@@ -1339,77 +1336,6 @@ class MemMgrClass : public TicsBaseClass
 };
 
 //-----------------------------------------------------------------------------
-// UserResetClass
-//
-// A member of a linked list of user reset functions. Users can have any
-// number of reset functions. For example, a user might have a normal reset
-// function that is called at startup to create tasks and perform
-// initializations. Another might be a minimal, scaled down version of his
-// application that can be started up in case of a catastrophic failure
-// occurs to at least keep the system running at a reduced level.
-//-----------------------------------------------------------------------------
-class UserResetClass : public NodeClass
-{
-  public:
-    // Data
-
-    // IdNum is a user chosen number used to identify the Reset function.
-    // When the user calls the Reset function he also specifies which number
-    // reset function to use.
-    int IdNum;
-
-    // A pointer to a function to call at startup to perform task creation and
-    // general initializations or during runtime, typically
-    // after experiencing an unrecoverable error. If zero, it is assumed
-    // that the user will do his task creations and initializations in
-    // main() or a function called by main().
-    UserResetType UserReset;
-
-    // Functions
-    UserResetClass()
-    {
-        // Zero to ID number.
-        IdNum = 0;
-
-        // Zero the reset function pointer.
-        UserReset = 0;
-    }
-};
-
-//-----------------------------------------------------------------------------
-// UserReset list class.
-//
-// A list of user reset functions.
-//-----------------------------------------------------------------------------
-class UserResetListClass : public ListClass
-{
-  public:
-    // Data
-
-    // Functions
-    void AddUserReset(UserResetClass *userReset) { Add((NodeClass *)userReset); }
-};
-
-//-----------------------------------------------------------------------------
-// ResetMgrTaskClass
-//
-// Manages the resetting of all user tasks, data, and Tics system data.
-// THe user calls this function to reset the entire system.
-//-----------------------------------------------------------------------------
-class ResetMgrTaskClass
-{
-  public:
-    // Data
-    UserResetListClass UserResetList;
-
-    // Functions
-
-    // THe user calls this function to reset the entire system, and
-    // restart with the
-    void Reset(void);
-};
-
-//-----------------------------------------------------------------------------
 // TicsNameSpace External Definitions
 //-----------------------------------------------------------------------------
 
@@ -1441,7 +1367,7 @@ void TicsRestart();
 StackType *GetTaskStackPointer();
 void Schedule(TaskClass *task);
 int ModularSubtract(uintptr_t a, uintptr_t b, uintptr_t modulus);
-int RoundUpToSizeofInt(int count);
+unsigned int RoundUpToSizeofInt(int numBytes);
 
 //-----------------------------------------------------------------------------
 // End TicsNameSpace.
