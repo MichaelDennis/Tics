@@ -6,7 +6,7 @@ Tics is a lightweight, message-based real-time operating system designed for cla
 rapid prototyping. This brief summary will be replaced with a full README later.
 
 **Core Features**
-• Cooperative multitasking: Each task runs until it voluntarily yields control, typically by 
+• Cooperative multitasking: Each task runs until it voluntarily relinquishes control, typically by 
 waiting for a msg.
 • Interrupt-driven preemption: ISRs can perform all required work or schedule a task to run 
 later.
